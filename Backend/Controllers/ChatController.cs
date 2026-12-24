@@ -27,7 +27,7 @@ public class ChatController : ControllerBase
 
     // Stuur een bericht naar een andere gebruiker
     [HttpPost("{naarGebruikerId}")]
-    public async Task<IActionResult> StuurBericht(string naarGebruikerId, [FromBody] BerichtVerzoek verzoek)
+    public async Task<IActionResult> StuurBericht(string naarGebruikerId, [FromBody] BerichtVerzoek verzoek, [FromServices] RijderToegangService toegang)
     {
         var mijnId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (mijnId == naarGebruikerId) return BadRequest("Je kunt geen bericht naar jezelf sturen.");
@@ -49,6 +49,8 @@ public class ChatController : ControllerBase
         if (instellingen != null && !instellingen.BerichtenVanOnbekenden && !isFavoriet
             && !await _context.Berichten.AnyAsync(b => b.VanGebruikerId == naarGebruikerId && b.NaarGebruikerId == mijnId))
             return StatusCode(403, $"{ontvanger.Naam} ontvangt alleen berichten van favorieten.");
+
+        if (await toegang.ControleerContactAsync(mijnId!) is { } geenToegang) return StatusCode(402, geenToegang);
 
         var bericht = new Bericht
         {

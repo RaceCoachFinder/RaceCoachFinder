@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Backend.Data;
 using Backend.Models;
+using Backend.Services;
 using System.Security.Claims;
 
 namespace Backend.Controllers;
@@ -143,7 +144,7 @@ public class GroepsgesprekController : ControllerBase
 
     // Maak zelf een groepsgesprek aan met gekozen gebruikers
     [HttpPost]
-    public async Task<IActionResult> MaakGroep([FromBody] NieuweGroepVerzoek verzoek)
+    public async Task<IActionResult> MaakGroep([FromBody] NieuweGroepVerzoek verzoek, [FromServices] RijderToegangService toegang)
     {
         var mijnId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var ik = await _userManager.FindByIdAsync(mijnId!);
@@ -165,6 +166,7 @@ public class GroepsgesprekController : ControllerBase
             .Select(u => new { u.Id, u.Naam })
             .ToListAsync();
         if (leden.Count != ledenIds.Count) return BadRequest("Een of meer gebruikers zijn niet gevonden.");
+        if (await toegang.ControleerContactAsync(mijnId!) is { } geenToegang) return StatusCode(402, geenToegang);
 
         // CoachAanbodId = 0: losse groep, niet gekoppeld aan een activiteit
         var groep = new Groepsgesprek
@@ -229,7 +231,7 @@ public class GroepsgesprekController : ControllerBase
     }
 
     [HttpPost("{id}/bericht")]
-    public async Task<IActionResult> StuurBericht(int id, [FromBody] GroepsBerichtVerzoek verzoek)
+    public async Task<IActionResult> StuurBericht(int id, [FromBody] GroepsBerichtVerzoek verzoek, [FromServices] RijderToegangService toegang)
     {
         var mijnId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -239,6 +241,8 @@ public class GroepsgesprekController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(verzoek.Tekst))
             return BadRequest("Bericht mag niet leeg zijn.");
+
+        if (await toegang.ControleerContactAsync(mijnId!) is { } geenToegang) return StatusCode(402, geenToegang);
 
         var bericht = new Groepsbericht
         {
@@ -478,7 +482,7 @@ public class GroepsgesprekController : ControllerBase
     }
 
     [HttpPost("deelnemen/{aanbodId}")]
-    public async Task<IActionResult> Deelnemen(int aanbodId)
+    public async Task<IActionResult> Deelnemen(int aanbodId, [FromServices] RijderToegangService toegang)
     {
         var mijnId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var gebruiker = await _userManager.FindByIdAsync(mijnId!);
@@ -510,6 +514,8 @@ public class GroepsgesprekController : ControllerBase
                 if (aanbod.MaxRijders.HasValue && await Backend.Services.AanbodPlekken.AantalRijdersAsync(_context, aanbod) >= aanbod.MaxRijders.Value)
                     return StatusCode(409, "Deze training zit vol. Zet een melding aan, dan hoor je het als er een plek vrijkomt.");
             }
+            if (await toegang.ControleerContactAsync(mijnId!) is { } geenToegang) return StatusCode(402, geenToegang);
+
             // Van de wachtlijst af: je doet nu mee
             _context.AanbodWachtlijsten.RemoveRange(_context.AanbodWachtlijsten.Where(w => w.CoachAanbodId == aanbodId && w.GebruikerId == mijnId));
 

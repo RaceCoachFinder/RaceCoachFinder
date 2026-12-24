@@ -892,6 +892,13 @@ footer {
     .wiz-indicator { margin-bottom: 1.6rem; }
     .wiz-kaart input, .wiz-kaart textarea, .wiz-kaart select { font-size: 16px; }
 }
+/* Pop-up 'eenmalig €5' voor rijders (js/auth.js) */
+.toegang-kaart { max-width: 440px; }
+.toegang-kaart p { margin: 0.5rem 0 0.75rem; line-height: 1.55; color: var(--kleur-subtekst); }
+.toegang-kaart ul { margin: 0 0 1.25rem; padding-left: 1.2rem; line-height: 1.7; }
+.toegang-kaart .btn { width: 100%; text-align: center; }
+.toegang-klein { margin-top: 0.6rem; text-align: center; font-size: 0.82rem; color: var(--kleur-subtekst); }
+.toegang-kaart .melding { margin: 0.75rem 0 0; }
 .toast-melding { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 9999; background: #1f2937; color: #fff; padding: 0.7rem 1.2rem; border-radius: 10px; font-weight: 600; font-size: 0.9rem; box-shadow: 0 6px 20px rgba(0,0,0,0.25); transition: opacity 0.5s; }
 .toast-melding.weg { opacity: 0; }
 

@@ -26,6 +26,7 @@ builder.Services.AddScoped<AccountVerwijderService>();
 builder.Services.AddScoped<FactuurService>();
 builder.Services.AddScoped<WachtlijstMelder>();
 builder.Services.AddScoped<MollieConnectService>();
+builder.Services.AddScoped<RijderToegangService>();
 
 // Versleuteling (o.a. Mollie-tokens van coaches). De sleutels staan naast de database, zodat ze een
 // nieuwe deploy overleven.

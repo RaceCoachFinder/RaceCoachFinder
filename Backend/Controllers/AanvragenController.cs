@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Backend.Data;
 using Backend.Models;
+using Backend.Services;
 
 namespace Backend.Controllers;
 
@@ -99,12 +100,13 @@ public class AanvragenController : ControllerBase
     // Coach reageert op een groepstraining-aanvraag: vindt of maakt een groepsgesprek
     [HttpPost("{id:int}/groepschat")]
     [Authorize(Roles = "Coach")]
-    public async Task<IActionResult> MaakGroepschat(int id)
+    public async Task<IActionResult> MaakGroepschat(int id, [FromServices] RijderToegangService toegang)
     {
         var coachId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var aanvraag = await _context.RijderAanvragen.FindAsync(id);
         if (aanvraag == null) return NotFound();
         if (aanvraag.RijderId == coachId) return BadRequest("Dit is je eigen aanvraag.");
+        if (await toegang.ControleerContactAsync(coachId) is { } geenToegang) return StatusCode(402, geenToegang);
 
         var coach = await _userManager.FindByIdAsync(coachId);
         var rijder = await _userManager.FindByIdAsync(aanvraag.RijderId);
