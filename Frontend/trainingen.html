@@ -1575,11 +1575,12 @@ async function reageerOpActiviteit(aanbodId, groepsgesprekId) {
             laadAanbod();
             return;
         }
+        if (resp.status === 402) throw toegangNodig(await resp.text());
         if (!resp.ok) throw new Error(await resp.text());
         const data = await resp.json();
         location.href = `berichten.html?groep=${data.groepsgesprekId}`;
     } catch (e) {
-        alert('Kan niet deelnemen: ' + e.message);
+        if (!e.toegangNodig) alert('Kan niet deelnemen: ' + e.message);
     }
 }
 
@@ -1942,7 +1943,7 @@ async function reageerOpGroepAanvraag(id) {
         const res = await authVerzoek(`/aanvragen/${id}/groepschat`, 'POST');
         window.location.href = `berichten.html?groep=${res.groepsgesprekId}`;
     } catch (e) {
-        alert('Reageren mislukt: ' + e.message);
+        if (!e.toegangNodig) alert('Reageren mislukt: ' + e.message);
     }
 }
 

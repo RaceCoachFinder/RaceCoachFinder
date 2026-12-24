@@ -89,6 +89,7 @@ updateNav();
 
 const succesParams = new URLSearchParams(location.search);
 const boekingId = /^\d+$/.test(succesParams.get('boekingId') || '') ? succesParams.get('boekingId') : null;
+const toegang = succesParams.get('toegang') === '1';   // eenmalige bijdrage van een rijder
 const startParam = /^\d{4}-\d{2}-\d{2}$/.test(succesParams.get('start') || '') ? succesParams.get('start') : null;
 
 function toon(icoon, titel, tekst, knopTekst, knopHref) {
@@ -102,7 +103,11 @@ function toon(icoon, titel, tekst, knopTekst, knopHref) {
 }
 
 function toonGeslaagd() {
-    if (boekingId) {
+    if (toegang) {
+        toon('✅', 'Bedankt voor je betaling!',
+            'Je kunt nu onbeperkt contact leggen en reageren. Je hoeft dit niet nog een keer te betalen.',
+            'Ga verder', terugAdres() || 'coaches.html');
+    } else if (boekingId) {
         toon('✅', 'Bedankt voor je betaling!',
             'Je factuur is betaald. In je berichten staat de factuur op <strong>betaald</strong> en je coach ziet dat ook.',
             'Naar mijn berichten', 'berichten.html');
@@ -126,23 +131,23 @@ function toonMislukt(status) {
         : 'De betaling is niet gelukt.';
     toon('❌', 'Betaling niet gelukt',
         reden + ' Er is niets afgeschreven. Je kunt het opnieuw proberen.',
-        boekingId ? 'Terug naar mijn berichten' : 'Terug naar mijn dashboard',
-        boekingId ? 'berichten.html' : 'dashboard-coach.html');
+        toegang ? 'Terug' : boekingId ? 'Terug naar mijn berichten' : 'Terug naar mijn dashboard',
+        toegang ? (terugAdres() || 'coaches.html') : boekingId ? 'berichten.html' : 'dashboard-coach.html');
 }
 
 function toonOnbekend() {
     toon('⏳', 'Betaling wordt verwerkt',
         'We hebben de status van je betaling nog niet binnen. Dit kan een paar minuten duren. ' +
-        (boekingId ? 'In je berichten zie je vanzelf of de factuur betaald is.' : 'Op je dashboard zie je vanzelf of je abonnement actief is.'),
-        boekingId ? 'Naar mijn berichten' : 'Naar mijn dashboard',
-        boekingId ? 'berichten.html' : 'dashboard-coach.html');
+        (toegang ? 'Zodra de betaling binnen is, kun je contact leggen en reageren.' : boekingId ? 'In je berichten zie je vanzelf of de factuur betaald is.' : 'Op je dashboard zie je vanzelf of je abonnement actief is.'),
+        toegang ? 'Ga verder' : boekingId ? 'Naar mijn berichten' : 'Naar mijn dashboard',
+        toegang ? (terugAdres() || 'coaches.html') : boekingId ? 'berichten.html' : 'dashboard-coach.html');
 }
 
 async function controleerBetaling(poging = 1) {
     if (!isIngelogd()) { toonOnbekend(); return; }
     let status = 'onbekend';
     try {
-        const res = await authVerzoek(boekingId ? `/betaling/controle-factuur/${boekingId}` : '/betaling/controle-abonnement');
+        const res = await authVerzoek(toegang ? '/betaling/controle-rijder-toegang' : boekingId ? `/betaling/controle-factuur/${boekingId}` : '/betaling/controle-abonnement');
         status = (res && res.status) || 'onbekend';
     } catch { status = 'onbekend'; }
 

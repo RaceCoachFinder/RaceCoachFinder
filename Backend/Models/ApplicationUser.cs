@@ -11,6 +11,10 @@ public class ApplicationUser : IdentityUser
     public string? MollieKlantId { get; set; }
     public bool AbonnementActief { get; set; } = false;
     public DateTime? AbonnementVerlooptOp { get; set; }
+    // Rijder mag contact leggen en reageren (zie RijderToegangService); null = nog niet betaald
+    public DateTime? RijderToegangOp { get; set; }
+    public string? RijderToegangReden { get; set; } // "betaald" of "bestaand" (account van vóór de invoering)
+    public string? RijderToegangBetalingId { get; set; } // laatst gestarte Mollie-betaling
     public bool MarketingToestemming { get; set; } = false;
     public DateTime AangemaaktOp { get; set; } = DateTime.UtcNow;
 }

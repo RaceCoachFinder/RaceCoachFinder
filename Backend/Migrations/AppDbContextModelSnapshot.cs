@@ -152,6 +152,15 @@ namespace Backend.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("RijderToegangBetalingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RijderToegangOp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RijderToegangReden")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Rol")
                         .IsRequired()
                         .HasColumnType("TEXT");

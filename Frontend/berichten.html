@@ -1124,7 +1124,8 @@ async function maakGroep() {
         await laadGesprekken();
         openGroepsgesprek(groep.groepsId, groep.naam, groep.leden || []);
     } catch (e) {
-        toonFout(e.message || 'Groep maken mislukt.');
+        if (e.toegangNodig) sluitGroepPopup();
+        else toonFout(e.message || 'Groep maken mislukt.');
     } finally {
         knop.disabled = false;
     }
@@ -1527,6 +1528,7 @@ async function openGroepsgesprek(groepsId, naam, leden) {
     huidigGroepsId = groepsId;
     huidigPartnerId = null;
     huidigPartnerRol = null;
+    herstelConcept();
 
     document.querySelectorAll('.gesprek-rij').forEach(r => r.classList.remove('actief'));
     event?.currentTarget?.classList.add('actief');
@@ -1561,6 +1563,7 @@ async function openGesprek(partnerId, partnerNaam, partnerRol) {
     huidigGroepsId = null;
     huidigPartnerId = partnerId;
     huidigPartnerRol = partnerRol;
+    herstelConcept();
 
     // Update actief-state in lijst
     document.querySelectorAll('.gesprek-rij').forEach(r => r.classList.remove('actief'));
@@ -1859,6 +1862,29 @@ async function verwijderGroepsBericht(id) {
     }
 }
 
+// Na het betalen van de eenmalige bijdrage terug naar dit gesprek, met het getypte bericht er nog in
+const CONCEPT_KEY = 'kcf_concept_bericht';
+window.toegangTerug = function() {
+    if (!huidigGroepsId && !huidigPartnerId) return 'berichten.html';
+    sessionStorage.setItem(CONCEPT_KEY, JSON.stringify({
+        groep: huidigGroepsId, partner: huidigPartnerId, tekst: document.getElementById('bericht-invoer').value
+    }));
+    if (huidigGroepsId) return 'berichten.html?groep=' + huidigGroepsId;
+    if (huidigPartnerId === partnerParam) return 'berichten.html' + location.search;
+    return 'berichten.html?partner=' + encodeURIComponent(huidigPartnerId) +
+        '&naam=' + encodeURIComponent(document.getElementById('partner-naam').textContent) +
+        '&rol=' + encodeURIComponent(huidigPartnerRol || '');
+};
+
+function herstelConcept() {
+    let concept = null;
+    try { concept = JSON.parse(sessionStorage.getItem(CONCEPT_KEY)); } catch {}
+    if (!concept || concept.groep !== huidigGroepsId || concept.partner !== huidigPartnerId) return;
+    sessionStorage.removeItem(CONCEPT_KEY);
+    const invoer = document.getElementById('bericht-invoer');
+    if (!invoer.value) invoer.value = concept.tekst || '';
+}
+
 async function stuurBericht() {
     if (!huidigPartnerId && !huidigGroepsId) return;
     const invoer = document.getElementById('bericht-invoer');
@@ -1894,7 +1920,7 @@ async function stuurBericht() {
             await laadGesprekken();
         }
     } catch (e) {
-        alert('Versturen mislukt: ' + e.message);
+        if (!e.toegangNodig) alert('Versturen mislukt: ' + e.message);
     } finally {
         btn.disabled = false;
         invoer.focus();

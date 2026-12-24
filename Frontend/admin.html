@@ -737,7 +737,12 @@ async function herstelGratis() {
 }
 
 function volgendeBetaling(g) {
-    if (!g.rol.includes('Coach')) return '<span style="color:#ddd">—</span>';
+    if (!g.rol.includes('Coach')) {
+        if (g.rijderToegangReden === 'betaald')
+            return '<span style="color:#2e7d32">€5 betaald op ' + new Date(g.rijderToegangOp).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) + '</span>';
+        if (g.rijderToegangReden === 'bestaand') return '<span style="color:#aaa">Rijder, al lid vóór de €5</span>';
+        return g.rol.includes('Rijder') ? '<span style="color:#aaa">€5 nog niet betaald</span>' : '<span style="color:#ddd">—</span>';
+    }
     const nu = new Date();
     if (g.abonnementVerlooptOp && new Date(g.abonnementVerlooptOp) > nu) {
         const d = new Date(g.abonnementVerlooptOp);

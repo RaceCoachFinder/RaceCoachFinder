@@ -401,6 +401,72 @@ public class BetalingController : ControllerBase
         return Ok();
     }
 
+    // Rijder: mag ik contact leggen, en zo niet, wat moet ik doen?
+    [HttpGet("rijder-toegang")]
+    [Authorize]
+    public async Task<IActionResult> RijderToegang()
+    {
+        var gebruiker = await _userManager.GetUserAsync(User);
+        if (gebruiker == null) return Unauthorized();
+        return Ok(new
+        {
+            heeftToegang = RijderToegangService.HeeftToegang(gebruiker),
+            moetAbonnementNemen = RijderToegangService.MoetAbonnementNemen(gebruiker),
+            prijs = RijderToegangService.Prijs
+        });
+    }
+
+    // Rijder: eenmalig €5 betalen om contact te kunnen leggen
+    [HttpPost("start-rijder-toegang")]
+    [Authorize(Roles = "Rijder")]
+    public async Task<IActionResult> StartRijderToegang([FromBody] RijderToegangVerzoek verzoek, [FromServices] RijderToegangService toegang)
+    {
+        var gebruiker = await _userManager.GetUserAsync(User);
+        if (gebruiker == null) return Unauthorized();
+        if (RijderToegangService.HeeftToegang(gebruiker)) return Ok(new { heeftToegang = true });
+        try
+        {
+            var checkoutUrl = await toegang.StartAsync(gebruiker, verzoek.Terug);
+            return Ok(new { heeftToegang = checkoutUrl == null, checkoutUrl });
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("StartRijderToegang fout: " + ex);
+            return StatusCode(500, "Betalen lukt op dit moment niet. Probeer het later opnieuw of neem contact met ons op.");
+        }
+    }
+
+    // Voor de bedankpagina: echte status van de eenmalige bijdrage
+    [HttpGet("controle-rijder-toegang")]
+    [Authorize]
+    public async Task<IActionResult> ControleRijderToegang([FromServices] RijderToegangService toegang)
+    {
+        var gebruiker = await _userManager.GetUserAsync(User);
+        if (gebruiker == null) return Unauthorized();
+        try { return Ok(new { status = await toegang.StatusAsync(gebruiker) }); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("ControleRijderToegang fout: " + ex.Message);
+            return Ok(new { status = "onbekend" });
+        }
+    }
+
+    [HttpPost("webhook-toegang")]
+    [AllowAnonymous]
+    public async Task<IActionResult> WebhookToegang([FromForm] string id, [FromServices] RijderToegangService toegang)
+    {
+        try
+        {
+            await toegang.VerwerkWebhookAsync(id);
+            return Ok();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("WebhookToegang fout: " + ex.Message);
+            return StatusCode(500); // Mollie probeert het dan later opnieuw
+        }
+    }
+
     [HttpPost("webhook")]
     [AllowAnonymous]
     public async Task<IActionResult> Webhook([FromForm] string id)
@@ -411,6 +477,8 @@ public class BetalingController : ControllerBase
             var betaling = await betalingClient.GetPaymentAsync(id);
 
             if (betaling.Status?.ToString().ToLower() != "paid") return Ok();
+            // Geen klant = geen abonnementsbetaling (bijv. de eenmalige bijdrage van een rijder)
+            if (string.IsNullOrEmpty(betaling.CustomerId)) return Ok();
 
             var gebruiker = await _userManager.Users
                 .FirstOrDefaultAsync(u => u.MollieKlantId == betaling.CustomerId);
@@ -468,3 +536,5 @@ public class BetalingController : ControllerBase
         return Ok();
     }
 }
+
+public record RijderToegangVerzoek(string? Terug);

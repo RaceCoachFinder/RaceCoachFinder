@@ -55,12 +55,73 @@ async function authVerzoek(pad, methode, body) {
     if (body) opties.body = JSON.stringify(body);
     const antwoord = await fetch('https://racecoachfinder-production.up.railway.app/api' + pad, opties);
     if (antwoord.status === 401) { uitloggen(); return; }
+    if (antwoord.status === 402) throw toegangNodig(await antwoord.text());
     if (!antwoord.ok) {
         const tekst = await antwoord.text();
         throw new Error(tekst || 'Fout ' + antwoord.status);
     }
     if (antwoord.status === 204) return null;
     return antwoord.json();
+}
+
+// ── Eenmalige bijdrage (€5) voor rijders ──
+// De server antwoordt met status 402 als een rijder contact wil leggen maar nog niet betaald heeft.
+// Toont de pop-up en geeft een fout terug met toegangNodig = true, zodat de pagina zelf geen melding toont.
+function toegangNodig(tekst) {
+    toonToegangPopup();
+    const fout = new Error(tekst || 'Betaling nodig');
+    fout.toegangNodig = true;
+    return fout;
+}
+
+// Pagina waar de rijder na het betalen weer uitkomt. Een pagina kan dit zelf bepalen met window.toegangTerug().
+function toegangTerugAdres() {
+    if (window.toegangTerug) return window.toegangTerug();
+    let pagina = location.pathname.split('/').pop() || 'index.html';
+    if (pagina.indexOf('.') === -1) pagina += '.html';
+    return pagina + location.search;
+}
+
+function toonToegangPopup() {
+    if (document.getElementById('toegang-popup')) return;
+    const alleenCoach = heeftRol('Coach') && !heeftRol('Rijder');
+    const overlay = document.createElement('div');
+    overlay.id = 'toegang-popup';
+    overlay.className = 'wiz-overlay open';
+    overlay.innerHTML = '<div class="wiz-kaart toegang-kaart" role="dialog" aria-modal="true" aria-labelledby="toegang-titel">' +
+        '<button type="button" class="wiz-sluiten" title="Sluiten">✕</button>' +
+        (alleenCoach
+            ? '<h3 class="wiz-titel" id="toegang-titel">Activeer je coachabonnement</h3>' +
+              '<p>Met een actief coachabonnement kun je berichten sturen en reageren op rijders.</p>' +
+              '<a class="btn btn-primair" href="dashboard-coach.html">Naar mijn dashboard</a>'
+            : '<h3 class="wiz-titel" id="toegang-titel">Contact leggen voor eenmalig €5</h3>' +
+              '<p>Een account en rondkijken zijn gratis. Om contact te leggen of ergens op te reageren betaal je één keer €5.</p>' +
+              '<ul><li>Daarna onbeperkt berichten sturen en reageren</li><li>Geen abonnement, je betaalt maar één keer</li></ul>' +
+              '<button type="button" class="btn btn-primair" id="toegang-betaal">€5 betalen</button>' +
+              '<div class="toegang-klein">🔒 Beveiligde betaling via Mollie</div>') +
+        '<div class="melding melding-fout" id="toegang-fout" style="display:none"></div></div>';
+    const sluit = function() { overlay.remove(); document.removeEventListener('keydown', opEscape); };
+    const opEscape = function(e) { if (e.key === 'Escape') sluit(); };
+    document.addEventListener('keydown', opEscape);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) sluit(); });
+    overlay.querySelector('.wiz-sluiten').addEventListener('click', sluit);
+    document.body.appendChild(overlay);
+
+    const knop = overlay.querySelector('#toegang-betaal');
+    if (!knop) return;
+    knop.addEventListener('click', async function() {
+        knop.disabled = true;
+        try {
+            const res = await authVerzoek('/betaling/start-rijder-toegang', 'POST', { terug: toegangTerugAdres() });
+            if (res && res.checkoutUrl) location.href = res.checkoutUrl;
+            else if (res) sluit(); // intussen al betaald
+        } catch (e) {
+            const fout = overlay.querySelector('#toegang-fout');
+            fout.textContent = e.message;
+            fout.style.display = '';
+            knop.disabled = false;
+        }
+    });
 }
 
 function heeftRol(rol) {
