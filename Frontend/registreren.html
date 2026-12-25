@@ -398,7 +398,8 @@ async function submitRegistreren() {
         if (regData.tweedeRol) {
             toonMelding('Tweede rol toegevoegd! Je kan nu inloggen.', 'succes');
             setActieveRol(gekozenRol); // meteen in de rol die je net hebt toegevoegd
-            setTimeout(() => location.href = 'inloggen.html', 1500);
+            if (regData.gratisToegang) await toonGratisToegangPopup();
+            setTimeout(() => location.href = 'inloggen.html', regData.gratisToegang ? 0 : 1500);
         } else if (regData.wachtOpBevestiging) {
             toonMelding('Account aangemaakt! Controleer je e-mail voor de bevestigingscode.', 'succes');
             const email = encodeURIComponent(regData.email || document.getElementById('email').value.trim());

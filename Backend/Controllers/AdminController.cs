@@ -200,6 +200,23 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
+    // Gratis plekken: de volgende X nieuwe rijders hoeven de eenmalige €5 niet te betalen
+    [HttpGet("gratis-rijders")]
+    public async Task<IActionResult> GetGratisRijders([FromServices] RijderToegangService toegang) => Ok(new
+    {
+        over = await toegang.GratisPlekkenAsync(),
+        gekregen = await _context.Users.CountAsync(u => u.RijderToegangReden == "gratis")
+    });
+
+    [HttpPut("gratis-rijders")]
+    public async Task<IActionResult> ZetGratisRijders([FromBody] GratisRijdersVerzoek verzoek, [FromServices] RijderToegangService toegang)
+    {
+        if (verzoek.Aantal is null or < 0 or > RijderToegangService.MaxGratisPlekken)
+            return BadRequest($"Kies een aantal van 0 tot en met {RijderToegangService.MaxGratisPlekken}.");
+        await toegang.ZetGratisPlekkenAsync(verzoek.Aantal.Value);
+        return await GetGratisRijders(toegang);
+    }
+
     [HttpGet("rijders")]
     public async Task<IActionResult> GetAlleRijders()
     {
@@ -257,4 +274,5 @@ public class AdminController : ControllerBase
 }
 
 public record GratisAanpassenVerzoek(string Actie, int? Maanden, DateTime? HerstelNaar, string? Bevestiging);
+public record GratisRijdersVerzoek(int? Aantal);
 public record CoachUitnodigingVerzoek(string Naam, int GratisMananden = 3, bool VoorAltijdGratis = false);
