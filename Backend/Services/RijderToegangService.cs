@@ -18,6 +18,9 @@ namespace Backend.Services;
 // registreren als coach telt niet, anders is de €5 te omzeilen. Een coach met een verlopen abonnement
 // houdt toegang tot zijn gesprekken.
 //
+// De admin kan instellen dat de volgende X nieuwe rijders gratis toegang krijgen (reden "gratis"). Een plek
+// wordt pas gebruikt als de rijder zijn e-mailadres heeft bevestigd.
+//
 // Accounts van vóór de invoering hebben bij de migratie toegang gekregen (reden "bestaand").
 public class RijderToegangService
 {
@@ -30,6 +33,8 @@ public class RijderToegangService
     private const string BackendUrl = "https://racecoachfinder-production.up.railway.app";
     private const string FrontendUrl = "https://www.racecoachfinder.nl";
     private const string MetadataSleutel = "rijderToegang";
+    public const int MaxGratisPlekken = 1000;
+    private const string GratisPlekkenSleutel = "GratisRijdersOver"; // in AppInstellingen
 
     private readonly AppDbContext _context;
     private readonly IConfiguration _config;
@@ -66,6 +71,43 @@ public class RijderToegangService
         var g = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == gebruikerId);
         if (g == null || HeeftToegang(g)) return null;
         return MoetAbonnementNemen(g) ? MeldingCoach : Melding;
+    }
+
+    // Hoeveel nieuwe rijders er nog gratis toegang krijgen
+    public async Task<int> GratisPlekkenAsync()
+    {
+        var waarde = await _context.AppInstellingen.Where(i => i.Sleutel == GratisPlekkenSleutel)
+            .Select(i => i.Waarde).FirstOrDefaultAsync();
+        return int.TryParse(waarde, out var aantal) ? aantal : 0;
+    }
+
+    public async Task ZetGratisPlekkenAsync(int aantal)
+    {
+        var waarde = aantal.ToString();
+        var bijgewerkt = await _context.AppInstellingen.Where(i => i.Sleutel == GratisPlekkenSleutel)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.Waarde, waarde));
+        if (bijgewerkt > 0) return;
+        _context.AppInstellingen.Add(new AppInstelling { Sleutel = GratisPlekkenSleutel, Waarde = waarde });
+        await _context.SaveChangesAsync();
+    }
+
+    // Nieuwe rijder: geeft gratis toegang als er nog een plek over is. true = gratis gekregen.
+    // Aftellen gebeurt in één query, zodat twee rijders tegelijk nooit dezelfde plek krijgen.
+    public async Task<bool> GeefGratisPlekAsync(ApplicationUser g)
+    {
+        if (!HeeftRol(g, "Rijder") || HeeftToegang(g)) return false;
+
+        await using var transactie = await _context.Database.BeginTransactionAsync();
+        var plek = await _context.Database.ExecuteSqlAsync(
+            $"UPDATE AppInstellingen SET Waarde = CAST(Waarde AS INTEGER) - 1 WHERE Sleutel = {GratisPlekkenSleutel} AND CAST(Waarde AS INTEGER) > 0");
+        if (plek == 0) return false;
+        var gegeven = await _context.Users.Where(u => u.Id == g.Id && u.RijderToegangOp == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.RijderToegangOp, DateTime.UtcNow)
+                .SetProperty(u => u.RijderToegangReden, "gratis"));
+        if (gegeven == 0) return false; // had al toegang: transactie wordt teruggedraaid
+        await transactie.CommitAsync();
+        return true;
     }
 
     // Start de betaling van €5; geeft de betaalpagina van Mollie terug, of null als de rijder al betaald heeft

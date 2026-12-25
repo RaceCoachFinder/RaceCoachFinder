@@ -21,9 +21,11 @@ public class AuthController : ControllerBase
     private readonly IEmailVerificatieService _verificatie;
     private readonly ILogger<AuthController> _logger;
     private readonly Backend.Data.AppDbContext _context;
+    private readonly RijderToegangService _toegang;
 
-    public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config, IEmailService email, IWachtwoordResetService resetService, IEmailVerificatieService verificatie, ILogger<AuthController> logger, Backend.Data.AppDbContext context)
+    public AuthController(UserManager<ApplicationUser> userManager, IConfiguration config, IEmailService email, IWachtwoordResetService resetService, IEmailVerificatieService verificatie, ILogger<AuthController> logger, Backend.Data.AppDbContext context, RijderToegangService toegang)
     {
+        _toegang = toegang;
         _context = context;
         _userManager = userManager;
         _config = config;
@@ -62,7 +64,9 @@ public class AuthController : ControllerBase
             }
             bestaand.Rol = "Coach,Rijder";
             await _userManager.UpdateAsync(bestaand);
-            return Ok(new { bericht = "Tweede rol toegevoegd. Je kan nu inloggen.", tweedeRol = true });
+            // E-mail nog niet bevestigd? Dan volgt de gratis plek bij het bevestigen
+            var gratis = verzoek.Rol == "Rijder" && bestaand.EmailConfirmed && await _toegang.GeefGratisPlekAsync(bestaand);
+            return Ok(new { bericht = "Tweede rol toegevoegd. Je kan nu inloggen.", tweedeRol = true, gratisToegang = gratis });
         }
 
         var gebruiker = new ApplicationUser
@@ -216,6 +220,7 @@ public class AuthController : ControllerBase
 
         gebruiker.EmailConfirmed = true;
         await _userManager.UpdateAsync(gebruiker);
+        var gratisToegang = await _toegang.GeefGratisPlekAsync(gebruiker);
         _verificatie.VerwijderCode(verzoek.Email);
 
         var welkomTaal = await EmailTaal.VoorAsync(_context, gebruiker.Id);
@@ -224,7 +229,7 @@ public class AuthController : ControllerBase
             EmailTemplates.Welkom(gebruiker.Naam, gebruiker.Rol, welkomTaal));
 
         var token = MaakToken(gebruiker);
-        return Ok(new InloggenAntwoord(token, gebruiker.Id, gebruiker.Naam, gebruiker.Email!, gebruiker.Rol, gebruiker.HeeftAccountIngericht));
+        return Ok(new InloggenAntwoord(token, gebruiker.Id, gebruiker.Naam, gebruiker.Email!, gebruiker.Rol, gebruiker.HeeftAccountIngericht, gratisToegang));
     }
 
     [HttpPost("verificatie-opnieuw")]

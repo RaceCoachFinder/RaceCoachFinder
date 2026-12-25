@@ -99,6 +99,7 @@ async function bevestig(event) {
         }));
 
         toonMelding('E-mail bevestigd! Je wordt doorgestuurd...', 'succes');
+        if (data.gratisToegang) await toonGratisToegangPopup();
 
         // Coach: doorsturen naar betaling (nieuw account of code-account)
         if (rolParam === 'Coach' && (nieuwParam || !data.heeftAccountIngericht)) {

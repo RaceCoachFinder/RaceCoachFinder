@@ -124,6 +124,23 @@ function toonToegangPopup() {
     });
 }
 
+// Melding voor een nieuwe rijder die een gratis plek kreeg. Klaar zodra de rijder de pop-up sluit.
+function toonGratisToegangPopup() {
+    return new Promise(function(klaar) {
+        const overlay = document.createElement('div');
+        overlay.className = 'wiz-overlay open';
+        overlay.innerHTML = '<div class="wiz-kaart toegang-kaart" role="dialog" aria-modal="true" aria-labelledby="gratis-titel">' +
+            '<h3 class="wiz-titel" id="gratis-titel">🎉 Voor jou is het gratis!</h3>' +
+            '<p>Normaal betalen rijders eenmalig €5 om contact te leggen. Jij hoeft dat niet te betalen.</p>' +
+            '<ul><li>Onbeperkt berichten sturen en reageren</li><li>Je hoeft hier niets voor te doen</li></ul>' +
+            '<button type="button" class="btn btn-primair">Aan de slag</button></div>';
+        document.body.appendChild(overlay);
+        const knop = overlay.querySelector('button');
+        knop.addEventListener('click', function() { overlay.remove(); klaar(); });
+        knop.focus();
+    });
+}
+
 function heeftRol(rol) {
     const g = getGebruiker();
     if (!g) return false;

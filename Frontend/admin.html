@@ -164,6 +164,25 @@
     </div>
     </div><!-- /admin-twee-kolommen -->
 
+    <!-- Volgende rijders gratis -->
+    <div class="admin-sectie">
+        <h3>Volgende rijders gratis</h3>
+        <p style="font-size:0.88rem;color:var(--kleur-subtekst);margin-bottom:1rem">
+            De volgende rijders die zich aanmelden hoeven de eenmalige €5 niet te betalen. Ze zien dat meteen na het bevestigen van hun e-mailadres.
+            Daarna betalen nieuwe rijders weer gewoon €5.
+        </p>
+        <div id="gratis-rijders-status" class="gratis-voorbeeld" style="margin-top:0">Laden…</div>
+        <div style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap">
+            <div class="formulier-groep" style="margin:0;width:160px">
+                <label for="gratis-rijders-aantal" style="font-size:0.85rem">Aantal rijders</label>
+                <input type="number" id="gratis-rijders-aantal" value="10" min="1" max="1000" inputmode="numeric">
+            </div>
+            <button class="btn btn-primair" id="btn-gratis-rijders" onclick="zetGratisRijders()">Instellen</button>
+            <button class="btn btn-donker" id="btn-gratis-rijders-stop" onclick="zetGratisRijders(0)" style="display:none">Stoppen</button>
+        </div>
+        <div class="gratis-fout" id="gratis-rijders-fout"></div>
+    </div>
+
     <!-- Servicekosten via Mollie Connect -->
     <div class="admin-sectie">
         <h3>Servicekosten (2%)</h3>
@@ -299,7 +318,7 @@ if (!vereisAuth('Admin')) { /* redirect */ }
 
 async function laadDashboard() {
     await laadGebruikers();
-    await Promise.all([laadCoaches(), laadRijders(), laadServicekosten()]);
+    await Promise.all([laadCoaches(), laadRijders(), laadServicekosten(), laadGratisRijders()]);
 }
 
 // Hoe een coach betaald wordt: online via Mollie, via overmaken, of nog niets ingesteld
@@ -310,6 +329,50 @@ function mollieLabel(g) {
     if (g.overmaken) return '<span style="color:#1565c0;font-weight:600">Overmaken</span>' + (mollieTekst ? `<br><span style="color:#b26a00;font-size:0.75rem">${mollieTekst}</span>` : '');
     if (mollieTekst) return `<span style="color:#b26a00">${mollieTekst}</span>`;
     return '<span style="color:#aaa">Nog niets ingesteld</span>';
+}
+
+// De volgende X nieuwe rijders krijgen gratis toegang (geen €5)
+function toonGratisRijders(d) {
+    const rijders = n => n + (n === 1 ? ' rijder' : ' rijders');
+    document.getElementById('gratis-rijders-status').innerHTML =
+        (d.over > 0
+            ? `✅ Staat aan: nog <strong>${rijders(d.over)}</strong> gratis.`
+            : 'Staat uit: nieuwe rijders betalen €5.') +
+        (d.gekregen > 0 ? ` Tot nu toe ${d.gekregen === 1 ? 'kreeg' : 'kregen'} ${rijders(d.gekregen)} gratis toegang.` : '');
+    document.getElementById('btn-gratis-rijders-stop').style.display = d.over > 0 ? '' : 'none';
+}
+
+async function laadGratisRijders() {
+    try {
+        const d = await authVerzoek('/admin/gratis-rijders');
+        if (d) toonGratisRijders(d);
+    } catch (e) {
+        document.getElementById('gratis-rijders-status').textContent = 'Fout: ' + e.message;
+    }
+}
+
+async function zetGratisRijders(aantal) {
+    const fout = document.getElementById('gratis-rijders-fout');
+    const knoppen = ['btn-gratis-rijders', 'btn-gratis-rijders-stop'].map(id => document.getElementById(id));
+    fout.style.display = 'none';
+    if (aantal === undefined) {
+        aantal = Number(document.getElementById('gratis-rijders-aantal').value);
+        if (!Number.isInteger(aantal) || aantal < 1 || aantal > 1000) {
+            fout.textContent = 'Kies een heel aantal van 1 tot en met 1000.';
+            fout.style.display = 'block';
+            return;
+        }
+    }
+    knoppen.forEach(k => k.disabled = true);
+    try {
+        const d = await authVerzoek('/admin/gratis-rijders', 'PUT', { aantal });
+        if (d) toonGratisRijders(d);
+    } catch (e) {
+        fout.textContent = e.message || 'Opslaan mislukt.';
+        fout.style.display = 'block';
+    } finally {
+        knoppen.forEach(k => k.disabled = false);
+    }
 }
 
 async function laadServicekosten() {
@@ -740,6 +803,7 @@ function volgendeBetaling(g) {
     if (!g.rol.includes('Coach')) {
         if (g.rijderToegangReden === 'betaald')
             return '<span style="color:#2e7d32">€5 betaald op ' + new Date(g.rijderToegangOp).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) + '</span>';
+        if (g.rijderToegangReden === 'gratis') return '<span style="color:#2e7d32">Gratis, geen €5 nodig</span>';
         if (g.rijderToegangReden === 'bestaand') return '<span style="color:#aaa">Rijder, al lid vóór de €5</span>';
         return g.rol.includes('Rijder') ? '<span style="color:#aaa">€5 nog niet betaald</span>' : '<span style="color:#ddd">—</span>';
     }
